@@ -17,7 +17,7 @@
       --accent-hover: #4338ca;
       --accent-soft: #eef2ff;
       --danger: #ef4444;
-      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
       --track-bg: #e2e8f0;
     }
 
@@ -33,8 +33,13 @@
       --accent-hover: #818cf8;
       --accent-soft: rgba(99, 102, 241, 0.16);
       --danger: #f87171;
-      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      --shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
       --track-bg: #334155;
+    }
+
+    /* 基準字體放大為 125% (16px -> 20px)，所有 rem 字級同步等比放大 */
+    html {
+      font-size: 20px;
     }
 
     * {
@@ -48,44 +53,44 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 18px;
+      padding: 22px;
       transition: background 0.25s, color 0.25s;
     }
 
     .app-container {
-      max-width: 1260px;
+      max-width: 1575px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 20px;
     }
 
     /* 頂部工具列 */
     .topbar {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px 20px;
+      border-radius: 20px;
+      padding: 18px 25px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 15px;
       box-shadow: var(--shadow);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       font-size: 1.15rem;
       font-weight: 700;
     }
 
     .brand-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
+      width: 45px;
+      height: 45px;
+      border-radius: 12px;
       background: var(--accent);
       color: #fff;
       display: grid;
@@ -97,17 +102,17 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
 
     button, select {
       font-family: inherit;
       cursor: pointer;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      padding: 8px 14px;
+      padding: 10px 18px;
       font-size: 0.9rem;
       font-weight: 500;
       transition: all 0.15s ease;
@@ -150,12 +155,12 @@
     /* 主版面 */
     .main-grid {
       display: grid;
-      grid-template-columns: 440px 1fr;
-      gap: 16px;
+      grid-template-columns: 550px 1fr;
+      gap: 20px;
       align-items: start;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1200px) {
       .main-grid {
         grid-template-columns: 1fr;
       }
@@ -164,15 +169,15 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
+      border-radius: 20px;
+      padding: 25px;
       box-shadow: var(--shadow);
     }
 
     .left-column {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 20px;
     }
 
     /* 正在播放區 */
@@ -180,19 +185,19 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 10px;
+      margin-bottom: 15px;
       font-size: 0.85rem;
       color: var(--text-muted);
     }
 
     .visualizer-box {
       width: 100%;
-      height: 136px;
-      border-radius: 14px;
+      height: 170px;
+      border-radius: 18px;
       background: var(--surface-2);
       border: 1px solid var(--border);
-      margin-bottom: 14px;
+      margin-bottom: 18px;
       overflow: hidden;
       position: relative;
       display: flex;
@@ -209,7 +214,7 @@
 
     .track-info {
       text-align: center;
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
 
     .track-title {
@@ -217,7 +222,7 @@
       font-weight: 700;
       line-height: 1.4;
       word-break: break-word;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
     }
 
     .track-sub {
@@ -230,7 +235,7 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 6px;
+      height: 8px;
       border-radius: 999px;
       background: var(--track-bg);
       outline: none;
@@ -240,12 +245,12 @@
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 15px;
-      height: 15px;
+      width: 19px;
+      height: 19px;
       border-radius: 50%;
       background: var(--accent);
       border: 2px solid #fff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
       transition: transform 0.12s;
     }
 
@@ -254,7 +259,7 @@
     }
 
     .progress-wrap {
-      margin-bottom: 16px;
+      margin-bottom: 20px;
     }
 
     .time-row {
@@ -263,7 +268,7 @@
       align-items: center;
       font-size: 0.84rem;
       color: var(--text-muted);
-      margin-top: 8px;
+      margin-top: 10px;
       font-variant-numeric: tabular-nums;
     }
 
@@ -273,13 +278,13 @@
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 12px;
+      margin-bottom: 20px;
     }
 
     .btn-icon {
-      width: 42px;
-      height: 42px;
+      width: 52px;
+      height: 52px;
       padding: 0;
       display: grid;
       place-items: center;
@@ -288,23 +293,23 @@
     }
 
     .btn-play {
-      width: 56px;
-      height: 56px;
+      width: 70px;
+      height: 70px;
       font-size: 1.38rem;
     }
 
     .controls-secondary {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      padding-top: 14px;
+      gap: 12px;
+      padding-top: 18px;
       border-top: 1px solid var(--border);
     }
 
     .control-group {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
 
     .volume-group {
@@ -312,7 +317,7 @@
     }
 
     .volume-val {
-      min-width: 38px;
+      min-width: 48px;
       text-align: right;
       font-size: 0.82rem;
       color: var(--text-muted);
@@ -331,8 +336,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 10px;
+      margin-bottom: 15px;
     }
 
     .eq-title {
@@ -340,18 +345,18 @@
       font-weight: 700;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
 
     .eq-presets {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 18px;
     }
 
     .eq-presets button {
-      padding: 5px 10px;
+      padding: 6px 12px;
       font-size: 0.8rem;
       border-radius: 999px;
     }
@@ -359,14 +364,14 @@
     .eq-bands {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
 
     .eq-row {
       display: grid;
-      grid-template-columns: 54px 1fr 52px;
+      grid-template-columns: 72px 1fr 68px;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       font-size: 0.82rem;
     }
 
@@ -392,34 +397,34 @@
     .playlist-card {
       display: flex;
       flex-direction: column;
-      height: calc(100vh - 115px);
+      height: calc(100vh - 144px);
       min-height: 540px;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1200px) {
       .playlist-card {
-        height: 560px;
+        height: 700px;
       }
     }
 
     .playlist-toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      gap: 10px;
+      margin-bottom: 15px;
       align-items: center;
     }
 
     .search-box {
       flex: 1;
-      min-width: 180px;
+      min-width: 225px;
       position: relative;
     }
 
     .search-box input {
       width: 100%;
-      padding: 9px 32px 9px 12px;
-      border-radius: 10px;
+      padding: 11px 40px 11px 15px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
@@ -433,12 +438,12 @@
 
     .search-clear {
       position: absolute;
-      right: 8px;
+      right: 10px;
       top: 50%;
       transform: translateY(-50%);
       border: none;
       background: transparent;
-      padding: 2px 6px;
+      padding: 3px 8px;
       font-size: 0.85rem;
       color: var(--text-muted);
       display: none;
@@ -450,14 +455,14 @@
       align-items: center;
       font-size: 0.83rem;
       color: var(--text-muted);
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
 
     .playlist-list {
       flex: 1;
       overflow-y: auto;
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 15px;
       background: var(--surface-2);
     }
 
@@ -468,17 +473,17 @@
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 28px;
+      padding: 35px;
       color: var(--text-muted);
-      gap: 10px;
+      gap: 12px;
     }
 
     .track-item {
       display: grid;
-      grid-template-columns: 40px 1fr auto auto;
+      grid-template-columns: 50px 1fr auto auto;
       align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
+      gap: 12px;
+      padding: 12px 15px;
       border-bottom: 1px solid var(--border);
       cursor: pointer;
       transition: background 0.12s;
@@ -520,8 +525,8 @@
     .track-ext {
       font-size: 0.72rem;
       color: var(--text-muted);
-      padding: 2px 6px;
-      border-radius: 6px;
+      padding: 3px 8px;
+      border-radius: 8px;
       background: var(--surface);
       border: 1px solid var(--border);
       text-transform: uppercase;
@@ -531,8 +536,8 @@
       border: none;
       background: transparent;
       color: var(--text-muted);
-      padding: 4px 8px;
-      border-radius: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
       font-size: 0.85rem;
       opacity: 0.6;
     }
@@ -547,7 +552,7 @@
       font-size: 0.78rem;
       color: var(--text-muted);
       text-align: center;
-      margin-top: 8px;
+      margin-top: 10px;
     }
 
     /* ====== 純淨波浪模式（畫面切換） ====== */
@@ -563,7 +568,7 @@
     }
 
     body.pure-mode .app-container {
-      max-width: 840px;
+      max-width: 1050px;
     }
 
     body.pure-mode .main-grid {
@@ -571,12 +576,12 @@
     }
 
     body.pure-mode .player-card {
-      padding: 28px;
+      padding: 35px;
     }
 
     body.pure-mode .visualizer-box {
-      height: 300px;
-      margin-bottom: 22px;
+      height: 375px;
+      margin-bottom: 28px;
     }
 
     body.pure-mode .track-title {
@@ -584,19 +589,19 @@
     }
 
     body.pure-mode .controls-main {
-      gap: 14px;
-      margin-bottom: 10px;
+      gap: 18px;
+      margin-bottom: 12px;
     }
 
     body.pure-mode .btn-icon {
-      width: 48px;
-      height: 48px;
+      width: 60px;
+      height: 60px;
       font-size: 1.05rem;
     }
 
     body.pure-mode .btn-play {
-      width: 64px;
-      height: 64px;
+      width: 80px;
+      height: 80px;
       font-size: 1.55rem;
     }
 
@@ -610,7 +615,7 @@
       inset: 0;
       background: rgba(79, 70, 229, 0.18);
       backdrop-filter: blur(4px);
-      border: 4px dashed var(--accent);
+      border: 5px dashed var(--accent);
       z-index: 999;
       display: none;
       place-items: center;
@@ -685,7 +690,7 @@
 
           <div class="controls-secondary">
             <div class="control-group volume-group">
-              <button id="btnMute" title="靜音 / 恢復" style="padding: 6px 10px;">🔊</button>
+              <button id="btnMute" title="靜音 / 恢復" style="padding: 8px 12px;">🔊</button>
               <input type="range" id="volumeBar" min="0" max="1" step="0.01" value="0.85" />
               <span class="volume-val" id="volumeVal">85%</span>
             </div>
@@ -723,9 +728,9 @@
         <section class="card eq-card">
           <div class="eq-header">
             <div class="eq-title">🎚️ 等化器 (EQ)</div>
-            <div style="display:flex;gap:6px;">
-              <button id="btnEqToggle" class="active" style="padding:5px 10px;font-size:0.82rem;">已開啟</button>
-              <button id="btnEqReset" style="padding:5px 10px;font-size:0.82rem;">重設</button>
+            <div style="display:flex;gap:8px;">
+              <button id="btnEqToggle" class="active" style="padding:6px 12px;font-size:0.82rem;">已開啟</button>
+              <button id="btnEqReset" style="padding:6px 12px;font-size:0.82rem;">重設</button>
             </div>
           </div>
 
@@ -1046,8 +1051,8 @@
         const frontReady = spatialSmooth(frontSmooth);
         const backReady = spatialSmooth(spatialSmooth(backSmooth));
 
-        // 壓低底線位置 (h - 2) 並拉高最大可用山脈高度 (92%)
-        const baseY = h - 2;
+        // 壓低底線位置 (h - 3) 並拉高最大可用山脈高度 (92%)
+        const baseY = h - 3;
         const maxHillHeight = h * 0.92;
 
         const backPoints = [];
@@ -1060,7 +1065,7 @@
           const backH = Math.min(maxHillHeight, backReady[i] * maxHillHeight * 1.04 * edgeWindow);
           const frontH = Math.min(maxHillHeight, frontReady[i] * maxHillHeight * edgeWindow);
 
-          const backShiftX = Math.min(w, Math.max(0, x + Math.sin(idlePhase * 0.7) * 4));
+          const backShiftX = Math.min(w, Math.max(0, x + Math.sin(idlePhase * 0.7) * 5));
           backPoints.push({ x: i === 0 ? 0 : (i === HILL_POINTS - 1 ? w : backShiftX), y: baseY - backH });
           frontPoints.push({ x, y: baseY - frontH });
         }
@@ -1087,7 +1092,7 @@
         vCtx.beginPath();
         traceSmoothCurve(backPoints);
         vCtx.strokeStyle = accent2;
-        vCtx.lineWidth = state.pureMode ? 1.6 : 1.25;
+        vCtx.lineWidth = state.pureMode ? 2.0 : 1.5;
         vCtx.globalAlpha = isPlaying ? 0.45 : 0.20;
         vCtx.stroke();
         vCtx.restore();
@@ -1110,11 +1115,11 @@
         vCtx.beginPath();
         traceSmoothCurve(frontPoints);
         vCtx.strokeStyle = accent1;
-        vCtx.lineWidth = state.pureMode ? 2.3 : 1.8;
+        vCtx.lineWidth = state.pureMode ? 2.8 : 2.2;
         vCtx.globalAlpha = isPlaying ? 0.92 : 0.40;
         if (isPlaying) {
           vCtx.shadowColor = accent1;
-          vCtx.shadowBlur = 8;
+          vCtx.shadowBlur = 10;
         }
         vCtx.stroke();
         vCtx.restore();
