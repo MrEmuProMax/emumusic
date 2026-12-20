@@ -800,6 +800,19 @@
       edm:       [6, 4, 0, -2, 2, 4, 6]
     };
 
+    // 自動平均音量標準化參數（靜默運作，無介面提示）
+    const NORM_TARGET_RMS = 0.18; // 目標平均響度基準值 (約 -15 dBFS)
+    const NORM_MIN_GAIN = 0.25;   // 最大衰減 (-12 dB)
+    const NORM_MAX_GAIN = 4.0;    // 最大拉高 (+12 dB)
+    const NORM_MAX_PEAK = 0.98;   // 防爆音峰值上限
+    const NORM_CACHE_KEY = 'mp_norm_cache_v1';
+    let normCache = {};
+    try {
+      normCache = JSON.parse(localStorage.getItem(NORM_CACHE_KEY) || '{}') || {};
+    } catch {
+      normCache = {};
+    }
+
     const state = {
       playlist: [],
       currentId: null,
@@ -867,9 +880,10 @@
       setPureMode(!state.pureMode);
     });
 
-    // ====== Web Audio API (EQ + 100 頻段高動態液態頻譜山脈) ======
+    // ====== Web Audio API (靜默平均音量均衡 + EQ + 100 頻段液態頻譜山脈) ======
     let audioCtx = null;
     let sourceNode = null;
+    let normGainNode = null;
     let analyserNode = null;
     let eqFilters = [];
     let animFrameId = null;
@@ -880,8 +894,11 @@
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
         sourceNode = audioCtx.createMediaElementSource(audio);
+        normGainNode = audioCtx.createGain();
+        normGainNode.gain.value = 1.0;
+
         analyserNode = audioCtx.createAnalyser();
-        analyserNode.fftSize = 8192; // 4096 個原始頻率點，精細支撐 100 頻段分佈
+        analyserNode.fftSize = 8192;
         analyserNode.smoothingTimeConstant = 0.52;
 
         eqFilters = EQ_BANDS.map((band, i) => {
@@ -893,7 +910,9 @@
           return filter;
         });
 
-        let prev = sourceNode;
+        // source -> normGain (靜默平均音量基準調整) -> EQ -> analyser -> destination
+        sourceNode.connect(normGainNode);
+        let prev = normGainNode;
         for (const f of eqFilters) {
           prev.connect(f);
           prev = f;
@@ -902,6 +921,124 @@
         analyserNode.connect(audioCtx.destination);
       } catch (err) {
         console.warn('Web Audio API 初始化略過，將使用原生音訊播放：', err);
+      }
+    }
+
+    function applyNormGain(gain, smooth = true) {
+      if (!normGainNode || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      normGainNode.gain.cancelScheduledValues(now);
+      if (smooth) {
+        normGainNode.gain.setTargetAtTime(gain, now, 0.12);
+      } else {
+        normGainNode.gain.setValueAtTime(gain, now);
+      }
+    }
+
+    function computeGatedRmsGain(audioBuffer) {
+      const channels = audioBuffer.numberOfChannels;
+      const length = audioBuffer.length;
+      const sampleRate = audioBuffer.sampleRate;
+      const blockSize = Math.max(1024, Math.floor(sampleRate * 0.2)); // 200ms 區段
+      const step = 4; // 間隔取樣加快運算並保持精準度
+      const channelData = [];
+      for (let c = 0; c < channels; c++) {
+        channelData.push(audioBuffer.getChannelData(c));
+      }
+
+      const blockRmsList = [];
+      let maxPeak = 0;
+
+      for (let start = 0; start < length; start += blockSize) {
+        const end = Math.min(length, start + blockSize);
+        let sumSq = 0;
+        let samples = 0;
+        for (let i = start; i < end; i += step) {
+          let frameEnergy = 0;
+          for (let c = 0; c < channels; c++) {
+            const s = channelData[c][i];
+            const absS = s < 0 ? -s : s;
+            if (absS > maxPeak) maxPeak = absS;
+            frameEnergy += s * s;
+          }
+          sumSq += frameEnergy / channels;
+          samples++;
+        }
+        if (samples > 0) {
+          const rms = Math.sqrt(sumSq / samples);
+          if (rms >= 0.003) blockRmsList.push(rms); // 排除純靜音片段
+        }
+      }
+
+      if (!blockRmsList.length || maxPeak < 0.005) return 1.0;
+
+      // 第二層相對門檻，避免過長的安靜前奏或淡出拉低整首平均
+      let firstMean = 0;
+      for (const r of blockRmsList) firstMean += r;
+      firstMean /= blockRmsList.length;
+
+      const gate = firstMean * 0.2;
+      let gatedSqSum = 0;
+      let gatedCount = 0;
+      for (const r of blockRmsList) {
+        if (r >= gate) {
+          gatedSqSum += r * r;
+          gatedCount++;
+        }
+      }
+      const activeRms = gatedCount > 0 ? Math.sqrt(gatedSqSum / gatedCount) : firstMean;
+      if (activeRms < 0.005) return 1.0;
+
+      let gain = NORM_TARGET_RMS / activeRms;
+      const peakLimit = NORM_MAX_PEAK / maxPeak; // 防止拉高後爆音
+      gain = Math.min(gain, peakLimit);
+      gain = Math.max(NORM_MIN_GAIN, Math.min(NORM_MAX_GAIN, gain));
+      return Number(gain.toFixed(4));
+    }
+
+    function saveNormCache() {
+      try {
+        localStorage.setItem(NORM_CACHE_KEY, JSON.stringify(normCache));
+      } catch {
+        // 忽略容量限制
+      }
+    }
+
+    async function ensureTrackNormGain(track) {
+      if (!track || !audioCtx || !normGainNode) return;
+      const cacheKey = `${track.file.name}_${track.file.size}`;
+
+      if (typeof track.normGain === 'number') {
+        if (state.currentId === track.id) applyNormGain(track.normGain, false);
+        return;
+      }
+
+      if (typeof normCache[cacheKey] === 'number') {
+        track.normGain = normCache[cacheKey];
+        if (state.currentId === track.id) applyNormGain(track.normGain, false);
+        return;
+      }
+
+      // 暫時以原始增益 1.0 開始播放，不卡住切歌
+      if (state.currentId === track.id) applyNormGain(1.0, false);
+
+      if (track._normLoading) return;
+      track._normLoading = true;
+
+      try {
+        const arrayBuf = await track.file.arrayBuffer();
+        const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+        const gain = computeGatedRmsGain(audioBuf);
+        track.normGain = gain;
+        normCache[cacheKey] = gain;
+        saveNormCache();
+        if (state.currentId === track.id) {
+          applyNormGain(gain, true);
+        }
+      } catch {
+        track.normGain = 1.0;
+      } finally {
+        track._normLoading = false;
       }
     }
 
@@ -1390,6 +1527,8 @@
       if (audioCtx && audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
+      const activeTrack = state.playlist.find(t => t.id === state.currentId);
+      if (activeTrack) ensureTrackNormGain(activeTrack);
       try {
         await audio.play();
       } catch (err) {
