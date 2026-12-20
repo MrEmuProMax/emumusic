@@ -862,7 +862,7 @@
       setPureMode(!state.pureMode);
     });
 
-    // ====== Web Audio API (EQ + 100 頻段液態頻譜山脈) ======
+    // ====== Web Audio API (EQ + 100 頻段高動態液態頻譜山脈) ======
     let audioCtx = null;
     let sourceNode = null;
     let analyserNode = null;
@@ -877,7 +877,7 @@
         sourceNode = audioCtx.createMediaElementSource(audio);
         analyserNode = audioCtx.createAnalyser();
         analyserNode.fftSize = 8192; // 4096 個原始頻率點，精細支撐 100 頻段分佈
-        analyserNode.smoothingTimeConstant = 0.55;
+        analyserNode.smoothingTimeConstant = 0.52;
 
         eqFilters = EQ_BANDS.map((band, i) => {
           const filter = audioCtx.createBiquadFilter();
@@ -938,7 +938,7 @@
     function spatialSmooth(arr) {
       const out = new Float32Array(arr.length);
       for (let i = 1; i < arr.length - 1; i++) {
-        out[i] = arr[i - 1] * 0.2 + arr[i] * 0.6 + arr[i + 1] * 0.2;
+        out[i] = arr[i - 1] * 0.18 + arr[i] * 0.64 + arr[i + 1] * 0.18;
       }
       return out;
     }
@@ -988,7 +988,7 @@
 
         idlePhase += dtFactor * 0.025;
 
-        // 1. 計算 100 個頻率點的目標能量 + 非對稱阻尼（快起慢落）
+        // 1. 計算 100 個頻率點的目標能量 + 拉大動態幅度 + 降低最低音基準高度
         for (let i = 1; i <= activeCount; i++) {
           let target = 0;
           if (isPlaying) {
@@ -996,14 +996,12 @@
             let norm = 0;
 
             if (end - start <= 1) {
-              // 低頻段以線性內插呈現細緻過渡
               const b0 = Math.floor(exactBin);
               const b1 = Math.min(freqBuffer.length - 1, b0 + 1);
               const frac = exactBin - b0;
               const val = (freqBuffer[b0] || 0) * (1 - frac) + (freqBuffer[b1] || 0) * frac;
               norm = val / 255;
             } else {
-              // 中高頻段混合平均能量與峰值能量
               let sum = 0;
               let peak = 0;
               const count = end - start + 1;
@@ -1013,23 +1011,29 @@
                 if (v > peak) peak = v;
               }
               const avg = sum / count;
-              norm = (avg * 0.65 + peak * 0.35) / 255;
+              norm = (avg * 0.6 + peak * 0.4) / 255;
             }
 
-            // 輕微補償中高頻視覺能量，讓右半邊同樣優雅可見
-            const tiltBoost = 1 + ((i - 1) / activeCount) * 0.34;
-            target = Math.min(1, Math.pow(norm, 1.15) * tiltBoost);
+            // 動態門檻 + 1.85 次方曲線：小聲部分壓更低、大聲重拍跳更高，上下幅度大幅拉開
+            const gated = Math.max(0, norm - 0.1) / 0.9;
+            const dynamicCurve = Math.pow(gated, 1.85);
+
+            // 頻率高低平衡：壓低左側最低音高度 (0.68 起跳)，漸升到人聲/高頻 (1.40)
+            const t = (i - 1) / (activeCount - 1);
+            const freqBalance = 0.68 + 0.72 * Math.pow(t, 0.65);
+
+            target = Math.min(1, dynamicCurve * freqBalance);
           } else {
-            // 暫停時的平靜微幅呼吸水波
-            target = 0.015 + 0.012 * Math.sin(idlePhase + i * 0.10);
+            // 暫停時壓低基礎水波高度，貼近底部平靜呼吸
+            target = 0.005 + 0.004 * Math.sin(idlePhase + i * 0.10);
           }
 
-          // 前層主山脈：靈敏但極度順滑
-          const fAlpha = 1 - Math.pow(1 - (target > frontSmooth[i] ? 0.25 : 0.085), dtFactor);
+          // 前層主山脈：更敏捷的上下躍動，同時保有順滑阻尼
+          const fAlpha = 1 - Math.pow(1 - (target > frontSmooth[i] ? 0.30 : 0.095), dtFactor);
           frontSmooth[i] += (target - frontSmooth[i]) * fAlpha;
 
           // 後層殘影山脈：較慢的液態延遲
-          const bAlpha = 1 - Math.pow(1 - (target > backSmooth[i] ? 0.12 : 0.045), dtFactor);
+          const bAlpha = 1 - Math.pow(1 - (target > backSmooth[i] ? 0.14 : 0.05), dtFactor);
           backSmooth[i] += (target - backSmooth[i]) * bAlpha;
         }
 
@@ -1038,22 +1042,23 @@
         backSmooth[0] = 0;
         backSmooth[HILL_POINTS - 1] = 0;
 
-        // 2. 輕度空間平滑（保有 100 頻段細節，且徹底消除毛邊）
+        // 2. 輕度空間平滑（保有 100 頻段細節與大幅度起伏，且消除毛邊）
         const frontReady = spatialSmooth(frontSmooth);
         const backReady = spatialSmooth(spatialSmooth(backSmooth));
 
-        const baseY = h - 6;
-        const maxHillHeight = h * 0.84;
+        // 壓低底線位置 (h - 2) 並拉高最大可用山脈高度 (92%)
+        const baseY = h - 2;
+        const maxHillHeight = h * 0.92;
 
         const backPoints = [];
         const frontPoints = [];
         for (let i = 0; i < HILL_POINTS; i++) {
           const t = i / (HILL_POINTS - 1);
           const x = t * w;
-          const edgeWindow = Math.pow(Math.sin(t * Math.PI), 0.22);
+          const edgeWindow = Math.pow(Math.sin(t * Math.PI), 0.18);
 
-          const backH = backReady[i] * maxHillHeight * 1.08 * edgeWindow;
-          const frontH = frontReady[i] * maxHillHeight * edgeWindow;
+          const backH = Math.min(maxHillHeight, backReady[i] * maxHillHeight * 1.04 * edgeWindow);
+          const frontH = Math.min(maxHillHeight, frontReady[i] * maxHillHeight * edgeWindow);
 
           const backShiftX = Math.min(w, Math.max(0, x + Math.sin(idlePhase * 0.7) * 4));
           backPoints.push({ x: i === 0 ? 0 : (i === HILL_POINTS - 1 ? w : backShiftX), y: baseY - backH });
@@ -1076,14 +1081,14 @@
         vCtx.lineTo(0, baseY);
         vCtx.closePath();
         vCtx.fillStyle = backGrad;
-        vCtx.globalAlpha = isPlaying ? 0.26 : 0.14;
+        vCtx.globalAlpha = isPlaying ? 0.26 : 0.12;
         vCtx.fill();
 
         vCtx.beginPath();
         traceSmoothCurve(backPoints);
         vCtx.strokeStyle = accent2;
         vCtx.lineWidth = state.pureMode ? 1.6 : 1.25;
-        vCtx.globalAlpha = isPlaying ? 0.45 : 0.22;
+        vCtx.globalAlpha = isPlaying ? 0.45 : 0.20;
         vCtx.stroke();
         vCtx.restore();
 
@@ -1099,14 +1104,14 @@
         vCtx.lineTo(0, baseY);
         vCtx.closePath();
         vCtx.fillStyle = frontGrad;
-        vCtx.globalAlpha = isPlaying ? 0.42 : 0.18;
+        vCtx.globalAlpha = isPlaying ? 0.42 : 0.16;
         vCtx.fill();
 
         vCtx.beginPath();
         traceSmoothCurve(frontPoints);
         vCtx.strokeStyle = accent1;
         vCtx.lineWidth = state.pureMode ? 2.3 : 1.8;
-        vCtx.globalAlpha = isPlaying ? 0.92 : 0.42;
+        vCtx.globalAlpha = isPlaying ? 0.92 : 0.40;
         if (isPlaying) {
           vCtx.shadowColor = accent1;
           vCtx.shadowBlur = 8;
