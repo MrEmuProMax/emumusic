@@ -1,713 +1,1973 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-TW" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>擴音機</title>
+  <title>本機音樂播放器</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #4f46e5;
+      --accent-2: #0ea5e9;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+      --track-bg: #e2e8f0;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0f172a;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #38bdf8;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --danger: #f87171;
+      --shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
+      --track-bg: #334155;
+    }
+
+    /* 基準字體放大為 125% (16px -> 20px)，所有 rem 字級同步等比放大 */
+    html {
+      font-size: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background: #ffffff;
-      color: #374151;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-    }
-    .amp-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      padding: 16px;
-    }
-    .icon-btn {
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      border: 1px solid #e5e7eb;
-      background: #f9fafb;
-      color: #374151;
-      cursor: pointer;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.12s;
       padding: 0;
     }
-    .icon-btn:hover { background: #f3f4f6; border-color: #d1d5db; }
-    .icon-btn:active { transform: scale(0.94); }
-    .icon-btn.running {
-      background: #ef4444;
-      border-color: #ef4444;
-      color: #ffffff;
+
+    body {
+      font-family: "Segoe UI", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 22px;
+      transition: background 0.25s, color 0.25s;
     }
-    .icon-btn:disabled { opacity: 0.6; cursor: wait; }
-    .icon-btn svg { width: 24px; height: 24px; }
-    .status { font-size: 12px; color: #9ca3af; user-select: none; }
-    .status.active { color: #ef4444; }
-    .status.waiting { color: #f87171; }
-    .vol-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-    .vol-row svg { width: 14px; height: 14px; color: #9ca3af; flex-shrink: 0; }
-    .vol-row input[type="range"] {
-      width: 100px;
-      height: 4px;
-      accent-color: #ef4444;
-      cursor: pointer;
-    }
-    .vol-text {
-      font-size: 11px;
-      color: #9ca3af;
-      width: 34px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-    details.settings {
-      margin-top: 4px;
-      font-size: 12px;
-      color: #6b7280;
-      text-align: center;
-    }
-    details.settings summary {
-      cursor: pointer;
-      color: #9ca3af;
-      list-style: none;
-      user-select: none;
-      font-size: 11px;
-    }
-    details.settings summary::-webkit-details-marker { display: none; }
-    details.settings summary:hover { color: #4b5563; }
-    .panel {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border: 1px solid #f3f4f6;
-      border-radius: 10px;
-      background: #fafafa;
+
+    .app-container {
+      max-width: 1575px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 9px;
-      text-align: left;
-      min-width: 240px;
+      gap: 20px;
     }
-    .panel select {
-      width: 100%;
-      font-size: 12px;
-      padding: 4px 6px;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
-      background: #fff;
-      color: #374151;
+
+    /* 頂部工具列 */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 25px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      box-shadow: var(--shadow);
     }
-    .panel label.check-row {
+
+    .brand {
       display: flex;
       align-items: center;
-      gap: 6px;
-      cursor: pointer;
-      font-size: 12px;
+      gap: 12px;
+      font-size: 1.15rem;
+      font-weight: 700;
     }
-    .slider-group {
+
+    .brand-icon {
+      width: 45px;
+      height: 45px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button, select {
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.danger:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 主版面 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 550px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1200px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: var(--shadow);
+    }
+
+    .left-column {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
+      gap: 20px;
     }
-    .slider-head {
+
+    /* 正在播放區 */
+    .now-playing-header {
       display: flex;
       justify-content: space-between;
-      color: #6b7280;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 15px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
     }
-    .slider-group input[type="range"] {
+
+    .visualizer-box {
       width: 100%;
-      height: 4px;
-      accent-color: #ef4444;
-      cursor: pointer;
+      height: 170px;
+      border-radius: 18px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: height 0.25s ease;
     }
-    .mini-btn {
-      font-size: 11px;
-      padding: 5px 8px;
-      border: 1px solid #e5e7eb;
-      border-radius: 6px;
-      background: #fff;
-      color: #374151;
-      cursor: pointer;
+
+    #visualizer {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
-    .mini-btn:hover { background: #f3f4f6; }
-    .diag {
-      font-size: 10px;
-      color: #9ca3af;
-      line-height: 1.4;
-      border-top: 1px solid #eceef1;
-      padding-top: 6px;
-    }
-    .error {
-      font-size: 12px;
-      color: #dc2626;
+
+    .track-info {
       text-align: center;
-      max-width: 250px;
-      line-height: 1.4;
+      margin-bottom: 20px;
     }
-    .error:empty { display: none; }
+
+    .track-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.4;
+      word-break: break-word;
+      margin-bottom: 5px;
+    }
+
+    .track-sub {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* 進度條與滑桿 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    .progress-wrap {
+      margin-bottom: 20px;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 播放按鈕列 */
+    .controls-main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .btn-icon {
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      font-size: 0.98rem;
+    }
+
+    .btn-play {
+      width: 70px;
+      height: 70px;
+      font-size: 1.38rem;
+    }
+
+    .controls-secondary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .volume-group {
+      grid-column: 1 / -1;
+    }
+
+    .volume-val {
+      min-width: 48px;
+      text-align: right;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sleep-badge {
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* EQ 面板 */
+    .eq-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .eq-title {
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .eq-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .eq-presets button {
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      border-radius: 999px;
+    }
+
+    .eq-bands {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .eq-row {
+      display: grid;
+      grid-template-columns: 72px 1fr 68px;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.82rem;
+    }
+
+    .eq-freq {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eq-db {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .eq-disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    /* 歌單區 */
+    .playlist-card {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 144px);
+      min-height: 540px;
+    }
+
+    @media (max-width: 1200px) {
+      .playlist-card {
+        height: 700px;
+      }
+    }
+
+    .playlist-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+      align-items: center;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 225px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 11px 40px 11px 15px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      padding: 3px 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: none;
+    }
+
+    .playlist-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .playlist-list {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      background: var(--surface-2);
+    }
+
+    .playlist-empty {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 35px;
+      color: var(--text-muted);
+      gap: 12px;
+    }
+
+    .track-item {
+      display: grid;
+      grid-template-columns: 50px 1fr auto auto;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .track-item:last-child {
+      border-bottom: none;
+    }
+
+    .track-item:hover {
+      background: var(--accent-soft);
+    }
+
+    .track-item.playing {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .track-num {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .track-item.playing .track-num {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .track-name {
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .track-ext {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-transform: uppercase;
+    }
+
+    .track-del {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      opacity: 0.6;
+    }
+
+    .track-del:hover {
+      opacity: 1;
+      color: var(--danger);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    .shortcuts-hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    /* ====== 純淨波浪模式（畫面切換） ====== */
+    body.pure-mode .playlist-card,
+    body.pure-mode .eq-card,
+    body.pure-mode .controls-secondary,
+    body.pure-mode #btnPickFolder,
+    body.pure-mode #btnPickFiles,
+    body.pure-mode #btnClearList,
+    body.pure-mode #btnMode,
+    body.pure-mode #playModeLabel {
+      display: none;
+    }
+
+    body.pure-mode .app-container {
+      max-width: 1050px;
+    }
+
+    body.pure-mode .main-grid {
+      grid-template-columns: 1fr;
+    }
+
+    body.pure-mode .player-card {
+      padding: 35px;
+    }
+
+    body.pure-mode .visualizer-box {
+      height: 375px;
+      margin-bottom: 28px;
+    }
+
+    body.pure-mode .track-title {
+      font-size: 1.45rem;
+    }
+
+    body.pure-mode .controls-main {
+      gap: 18px;
+      margin-bottom: 12px;
+    }
+
+    body.pure-mode .btn-icon {
+      width: 60px;
+      height: 60px;
+      font-size: 1.05rem;
+    }
+
+    body.pure-mode .btn-play {
+      width: 80px;
+      height: 80px;
+      font-size: 1.55rem;
+    }
+
+    body.pure-mode .now-playing-header {
+      justify-content: flex-end;
+    }
+
+    /* 拖曳覆蓋層 */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(79, 70, 229, 0.18);
+      backdrop-filter: blur(4px);
+      border: 5px dashed var(--accent);
+      z-index: 999;
+      display: none;
+      place-items: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    .drop-overlay.show {
+      display: grid;
+    }
   </style>
 </head>
 <body>
-  <div class="amp-wrap">
-    <button id="toggleBtn" class="icon-btn" title="開始擴音（空白鍵）" aria-label="開始擴音">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-        <line x1="12" x2="12" y1="19" y2="22"/>
-      </svg>
-    </button>
+  <div class="drop-overlay" id="dropOverlay">📂 放開滑鼠即可匯入音樂檔案或資料夾</div>
 
-    <div id="status" class="status">點擊 / 空白鍵</div>
-
-    <div class="vol-row" title="調整音量">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-      </svg>
-      <input id="volumeSlider" type="range" min="0" max="3" step="0.05" value="0.55" />
-      <span id="volText" class="vol-text">55%</span>
-    </div>
-
-    <details class="settings">
-      <summary>設定</summary>
-      <div class="panel">
-        <select id="micSelect" title="選擇麥克風">
-          <option value="">預設麥克風</option>
-        </select>
-
-        <label class="check-row">
-          <input id="echoCancel" type="checkbox" checked />
-          <span>回音消除（系統參考＋WebRTC迴路）</span>
-        </label>
-
-        <div class="slider-group">
-          <div class="slider-head">
-            <span>輸出比對抵消強度</span>
-            <span id="echoRatioText">45%</span>
-          </div>
-          <input id="echoRatioSlider" type="range" min="0" max="1.2" step="0.05" value="0.45" />
-        </div>
-
-        <div class="slider-group">
-          <div class="slider-head">
-            <span>基礎收音門檻</span>
-            <span id="gateText">2.5%</span>
-          </div>
-          <input id="gateSlider" type="range" min="0" max="0.15" step="0.005" value="0.025" />
-        </div>
-
-        <button id="testBtn" type="button" class="mini-btn">測試喇叭（播一聲嘟）</button>
-        <div id="diagEl" class="diag">回音抵消引擎：待啟動</div>
+  <div class="app-container">
+    <!-- 頂部工具列 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🎵</div>
+        <span>本機音樂播放器</span>
       </div>
-    </details>
+      <div class="topbar-actions">
+        <button class="primary" id="btnPickFolder">📁 選擇資料夾</button>
+        <button id="btnPickFiles">➕ 選擇 / 新增歌曲</button>
+        <button class="danger" id="btnClearList">🗑️ 清空歌單</button>
+        <button id="btnViewToggle">🌊 純淨波浪模式</button>
+        <button id="btnTheme">🌙 深色模式</button>
+      </div>
+      <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+      <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac,.wma,.opus" multiple hidden />
+    </header>
 
-    <div id="errorMsg" class="error"></div>
+    <main class="main-grid">
+      <!-- 左欄：播放控制 + 等化器 -->
+      <div class="left-column">
+        <!-- 播放器主卡 -->
+        <section class="card player-card">
+          <div class="now-playing-header">
+            <span id="playModeLabel">播放模式：順序循環</span>
+            <span class="sleep-badge" id="sleepCountdown"></span>
+          </div>
+
+          <div class="visualizer-box" id="visualizerBox">
+            <canvas id="visualizer"></canvas>
+          </div>
+
+          <div class="track-info">
+            <div class="track-title" id="currentTitle">尚未載入歌曲</div>
+            <div class="track-sub" id="currentSub">請點擊右上角「選擇資料夾」或拖曳音樂檔進來</div>
+          </div>
+
+          <div class="progress-wrap">
+            <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" disabled />
+            <div class="time-row">
+              <span>進度時間</span>
+              <span id="timeCombined">00:00 / 00:00</span>
+            </div>
+          </div>
+
+          <div class="controls-main">
+            <button class="btn-icon" id="btnMode" title="切換播放模式">🔁</button>
+            <button class="btn-icon" id="btnBack10" title="倒退 10 秒">-10</button>
+            <button class="btn-icon" id="btnPrev" title="上一首">⏮</button>
+            <button class="btn-icon primary btn-play" id="btnPlayPause" title="播放 / 暫停 (空白鍵)">▶</button>
+            <button class="btn-icon" id="btnNext" title="下一首">⏭</button>
+            <button class="btn-icon" id="btnFwd10" title="快進 10 秒">+10</button>
+            <button class="btn-icon" id="btnRestart" title="重播這首">↺</button>
+          </div>
+
+          <div class="controls-secondary">
+            <div class="control-group volume-group">
+              <button id="btnMute" title="靜音 / 恢復" style="padding: 8px 12px;">🔊</button>
+              <input type="range" id="volumeBar" min="0" max="1" step="0.01" value="0.85" />
+              <span class="volume-val" id="volumeVal">85%</span>
+            </div>
+
+            <div class="control-group">
+              <span style="font-size:0.83rem;color:var(--text-muted);white-space:nowrap;">倍速</span>
+              <select id="speedSelect" style="width:100%;">
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x 正常</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <span style="font-size:0.83rem;color:var(--text-muted);white-space:nowrap;">定時</span>
+              <select id="sleepSelect" style="width:100%;">
+                <option value="0" selected>關閉</option>
+                <option value="15">15 分鐘</option>
+                <option value="30">30 分鐘</option>
+                <option value="45">45 分鐘</option>
+                <option value="60">60 分鐘</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="shortcuts-hint">
+            快捷鍵：空白鍵 播放/暫停 ｜ ← → 快退/快進5秒 ｜ ↑ ↓ 音量 ｜ Esc 切換回完整模式
+          </div>
+        </section>
+
+        <!-- 等化器 EQ 卡片 -->
+        <section class="card eq-card">
+          <div class="eq-header">
+            <div class="eq-title">🎚️ 等化器 (EQ)</div>
+            <div style="display:flex;gap:8px;">
+              <button id="btnEqToggle" class="active" style="padding:6px 12px;font-size:0.82rem;">已開啟</button>
+              <button id="btnEqReset" style="padding:6px 12px;font-size:0.82rem;">重設</button>
+            </div>
+          </div>
+
+          <div class="eq-presets" id="eqPresets">
+            <button data-preset="flat" class="active">預設</button>
+            <button data-preset="pop">流行</button>
+            <button data-preset="rock">搖滾</button>
+            <button data-preset="bass">重低音</button>
+            <button data-preset="vocal">人聲清晰</button>
+            <button data-preset="classical">古典</button>
+            <button data-preset="edm">電子舞曲</button>
+          </div>
+
+          <div class="eq-bands" id="eqBands"></div>
+        </section>
+      </div>
+
+      <!-- 右欄：歌曲清單 -->
+      <section class="card playlist-card">
+        <div class="playlist-toolbar">
+          <div class="search-box">
+            <input type="text" id="searchInput" placeholder="🔍 搜尋歌名或歌手..." />
+            <button class="search-clear" id="btnClearSearch" title="清除搜尋">✕</button>
+          </div>
+          <button id="btnSort" title="切換排序">排序：原順序</button>
+          <button id="btnShuffleNow" title="重新打亂歌單順序">🔀 洗牌</button>
+          <button id="btnLocate" title="捲動到正在播放的歌">🎯 定位</button>
+        </div>
+
+        <div class="playlist-meta">
+          <span id="playlistCount">共 0 首歌曲</span>
+          <span id="nowIndexInfo"></span>
+        </div>
+
+        <div class="playlist-list" id="playlistEl">
+          <div class="playlist-empty">
+            <div style="font-size:2.4rem;">🎧</div>
+            <div style="font-weight:600;color:var(--text);">還沒有音樂喔</div>
+            <div style="font-size:0.88rem;">點擊上方「📁 選擇資料夾」直接載入整個音樂資料夾<br>或直接把資料夾／MP3 檔案拖進來</div>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
+  <audio id="audio"></audio>
+
   <script>
-    const toggleBtn = document.getElementById('toggleBtn');
-    const statusEl = document.getElementById('status');
-    const volumeSlider = document.getElementById('volumeSlider');
-    const volText = document.getElementById('volText');
-    const micSelect = document.getElementById('micSelect');
-    const echoCancel = document.getElementById('echoCancel');
-    const echoRatioSlider = document.getElementById('echoRatioSlider');
-    const echoRatioText = document.getElementById('echoRatioText');
-    const gateSlider = document.getElementById('gateSlider');
-    const gateText = document.getElementById('gateText');
-    const testBtn = document.getElementById('testBtn');
-    const diagEl = document.getElementById('diagEl');
-    const errorMsg = document.getElementById('errorMsg');
+    // ====== 狀態管理 ======
+    const AUDIO_EXTS = /\.(mp3|m4a|wav|flac|ogg|aac|wma|opus|webm)$/i;
+    const EQ_BANDS = [
+      { freq: 60,   label: '60 Hz',  type: 'lowshelf' },
+      { freq: 170,  label: '170 Hz', type: 'peaking' },
+      { freq: 400,  label: '400 Hz', type: 'peaking' },
+      { freq: 1000, label: '1 kHz',  type: 'peaking' },
+      { freq: 2500, label: '2.5 kHz',type: 'peaking' },
+      { freq: 6000, label: '6 kHz',  type: 'peaking' },
+      { freq: 14000,label: '14 kHz', type: 'highshelf' }
+    ];
+    const EQ_PRESETS = {
+      flat:      [0, 0, 0, 0, 0, 0, 0],
+      pop:       [-1, 2, 4, 4, 2, 0, -1],
+      rock:      [5, 3, -1, -2, 1, 4, 5],
+      bass:      [7, 5, 2, 0, 0, 0, 0],
+      vocal:     [-3, -2, 2, 5, 4, 2, 0],
+      classical: [4, 3, 0, 0, 0, 3, 4],
+      edm:       [6, 4, 0, -2, 2, 4, 6]
+    };
 
-    let isRunning = false;
-    let gateOpen = false;
-    let lastVoiceTime = 0;
-    let loopTimer = null;
+    // 自動平均音量標準化參數（靜默運作，無介面提示）
+    const NORM_TARGET_RMS = 0.18; // 目標平均響度基準值 (約 -15 dBFS)
+    const NORM_MIN_GAIN = 0.25;   // 最大衰減 (-12 dB)
+    const NORM_MAX_GAIN = 4.0;    // 最大拉高 (+12 dB)
+    const NORM_MAX_PEAK = 0.98;   // 防爆音峰值上限
+    const NORM_CACHE_KEY = 'mp_norm_cache_v1';
+    let normCache = {};
+    try {
+      normCache = JSON.parse(localStorage.getItem(NORM_CACHE_KEY) || '{}') || {};
+    } catch {
+      normCache = {};
+    }
 
-    // 儲存過去 0.9 秒（45 格 × 20ms）的輸出音量，用來偵測與切斷重複回音
-    const OUT_HISTORY_LEN = 45;
-    const outHistory = new Float32Array(OUT_HISTORY_LEN);
-    let outWriteIdx = 0;
+    const state = {
+      playlist: [],
+      currentId: null,
+      playMode: localStorage.getItem('mp_mode') || 'all',
+      sortMode: 'default',
+      searchQuery: '',
+      shuffleBag: [],
+      history: [],
+      isMuted: false,
+      volume: parseFloat(localStorage.getItem('mp_vol') ?? '0.85'),
+      theme: localStorage.getItem('mp_theme') || 'light',
+      pureMode: false,
+      eqEnabled: (localStorage.getItem('mp_eq_on') ?? 'true') === 'true',
+      eqPreset: localStorage.getItem('mp_eq_preset') || 'flat',
+      eqGains: JSON.parse(localStorage.getItem('mp_eq_gains') || '[0,0,0,0,0,0,0]'),
+      sleepEndAt: null,
+      sleepInterval: null
+    };
 
+    let nextUid = 1;
+
+    // ====== DOM 元素 ======
+    const audio = document.getElementById('audio');
+    const folderInput = document.getElementById('folderInput');
+    const fileInput = document.getElementById('fileInput');
+    const playlistEl = document.getElementById('playlistEl');
+    const playlistCountEl = document.getElementById('playlistCount');
+    const nowIndexInfoEl = document.getElementById('nowIndexInfo');
+    const currentTitleEl = document.getElementById('currentTitle');
+    const currentSubEl = document.getElementById('currentSub');
+    const seekBar = document.getElementById('seekBar');
+    const timeCombinedEl = document.getElementById('timeCombined');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnMode = document.getElementById('btnMode');
+    const playModeLabel = document.getElementById('playModeLabel');
+    const volumeBar = document.getElementById('volumeBar');
+    const volumeVal = document.getElementById('volumeVal');
+    const btnMute = document.getElementById('btnMute');
+    const speedSelect = document.getElementById('speedSelect');
+    const sleepSelect = document.getElementById('sleepSelect');
+    const sleepCountdown = document.getElementById('sleepCountdown');
+    const searchInput = document.getElementById('searchInput');
+    const btnClearSearch = document.getElementById('btnClearSearch');
+    const btnSort = document.getElementById('btnSort');
+    const btnTheme = document.getElementById('btnTheme');
+    const btnViewToggle = document.getElementById('btnViewToggle');
+    const dropOverlay = document.getElementById('dropOverlay');
+    const eqBandsEl = document.getElementById('eqBands');
+    const eqPresetsEl = document.getElementById('eqPresets');
+    const btnEqToggle = document.getElementById('btnEqToggle');
+    const visualizerBox = document.getElementById('visualizerBox');
+    const visualizerCanvas = document.getElementById('visualizer');
+    const vCtx = visualizerCanvas.getContext('2d');
+
+    // ====== 畫面切換（完整模式 <-> 純淨波浪模式） ======
+    function setPureMode(enabled) {
+      state.pureMode = enabled;
+      document.body.classList.toggle('pure-mode', enabled);
+      btnViewToggle.textContent = enabled ? '📋 完整功能模式' : '🌊 純淨波浪模式';
+      btnViewToggle.classList.toggle('active', enabled);
+      setTimeout(resizeCanvas, 50);
+    }
+
+    btnViewToggle.addEventListener('click', () => {
+      setPureMode(!state.pureMode);
+    });
+
+    // ====== Web Audio API (靜默平均音量均衡 + EQ + 100 頻段液態頻譜山脈) ======
     let audioCtx = null;
-    let stream = null;
     let sourceNode = null;
-    let highpass = null;
-    let lowpass = null;
-    let gainNode = null;
-    let compressor = null;
-    let micAnalyser = null;
-    let outAnalyser = null;
-    let destNode = null;
-    let micData = null;
-    let outData = null;
+    let normGainNode = null;
+    let analyserNode = null;
+    let eqFilters = [];
+    let animFrameId = null;
 
-    // WebRTC 本機迴路（讓瀏覽器內建 AEC3 真的把擴音輸出當參考訊號扣掉）
-    let pc1 = null;
-    let pc2 = null;
-    let outputAudioEl = null;
-    let usingLoopback = false;
-    let activeAecMode = '未啟動';
-
-    volumeSlider.addEventListener('input', () => {
-      const value = parseFloat(volumeSlider.value);
-      volText.textContent = `${Math.round(value * 100)}%`;
-      if (isRunning && gateOpen && gainNode && audioCtx) {
-        gainNode.gain.setTargetAtTime(value, audioCtx.currentTime, 0.01);
-      }
-    });
-
-    echoRatioSlider.addEventListener('input', () => {
-      const val = parseFloat(echoRatioSlider.value);
-      echoRatioText.textContent = val === 0 ? '關' : `${Math.round(val * 100)}%`;
-    });
-
-    gateSlider.addEventListener('input', () => {
-      const val = parseFloat(gateSlider.value);
-      gateText.textContent = val === 0 ? '關' : `${(val * 100).toFixed(val * 100 % 1 === 0 ? 0 : 1)}%`;
-    });
-
-    async function ensureAudioContext() {
-      if (!audioCtx || audioCtx.state === 'closed') {
+    function initAudioGraph() {
+      if (audioCtx) return;
+      try {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        try {
-          audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
-        } catch {
-          audioCtx = new AudioContextClass();
-        }
-      }
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
-    }
+        audioCtx = new AudioContextClass();
+        sourceNode = audioCtx.createMediaElementSource(audio);
+        normGainNode = audioCtx.createGain();
+        normGainNode.gain.value = 1.0;
 
-    async function loadMicList() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-      const devices = await navigator.mediaDevices.enumerateDevices();
-      const mics = devices.filter((d) => d.kind === 'audioinput');
-      const currentVal = micSelect.value;
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 8192;
+        analyserNode.smoothingTimeConstant = 0.52;
 
-      micSelect.innerHTML = '<option value="">預設麥克風</option>';
-      mics.forEach((mic, idx) => {
-        const opt = document.createElement('option');
-        opt.value = mic.deviceId;
-        opt.textContent = mic.label || `麥克風 ${idx + 1}`;
-        micSelect.appendChild(opt);
-      });
-      if ([...micSelect.options].some((o) => o.value === currentVal)) {
-        micSelect.value = currentVal;
-      }
-    }
-
-    function releaseStream() {
-      if (sourceNode) {
-        try { sourceNode.disconnect(); } catch {}
-        sourceNode = null;
-      }
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        stream = null;
-      }
-    }
-
-    function closeLoopback() {
-      if (pc1) { try { pc1.close(); } catch {} pc1 = null; }
-      if (pc2) { try { pc2.close(); } catch {} pc2 = null; }
-      if (outputAudioEl) {
-        outputAudioEl.pause();
-        outputAudioEl.srcObject = null;
-      }
-      usingLoopback = false;
-    }
-
-    async function setupLoopbackOutput() {
-      closeLoopback();
-
-      if (!window.RTCPeerConnection) {
-        throw new Error('不支援 RTCPeerConnection');
-      }
-
-      if (!destNode) {
-        destNode = audioCtx.createMediaStreamDestination();
-      }
-
-      pc1 = new RTCPeerConnection();
-      pc2 = new RTCPeerConnection();
-
-      pc1.onicecandidate = (e) => {
-        if (e.candidate && pc2) pc2.addIceCandidate(e.candidate).catch(() => {});
-      };
-      pc2.onicecandidate = (e) => {
-        if (e.candidate && pc1) pc1.addIceCandidate(e.candidate).catch(() => {});
-      };
-
-      const remotePromise = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error('迴路建立逾時')), 3500);
-        pc2.ontrack = (e) => {
-          clearTimeout(timer);
-          resolve(e.streams[0] || new MediaStream([e.track]));
-        };
-      });
-
-      destNode.stream.getTracks().forEach((t) => pc1.addTrack(t, destNode.stream));
-
-      const offer = await pc1.createOffer();
-      await pc1.setLocalDescription(offer);
-      await pc2.setRemoteDescription(offer);
-
-      const answer = await pc2.createAnswer();
-      await pc2.setLocalDescription(answer);
-      await pc1.setRemoteDescription(answer);
-
-      const remoteStream = await remotePromise;
-
-      if (!outputAudioEl) {
-        outputAudioEl = document.createElement('audio');
-        outputAudioEl.autoplay = true;
-        outputAudioEl.playsInline = true;
-        document.body.appendChild(outputAudioEl);
-      }
-      outputAudioEl.srcObject = remoteStream;
-      outputAudioEl.muted = false;
-      await outputAudioEl.play();
-      usingLoopback = true;
-    }
-
-    function ensureAudioGraph() {
-      if (gainNode) return;
-
-      highpass = audioCtx.createBiquadFilter();
-      highpass.type = 'highpass';
-      highpass.frequency.value = 140;
-
-      lowpass = audioCtx.createBiquadFilter();
-      lowpass.type = 'lowpass';
-      lowpass.frequency.value = 4600;
-
-      gainNode = audioCtx.createGain();
-      gainNode.gain.value = 0;
-
-      compressor = audioCtx.createDynamicsCompressor();
-      compressor.threshold.value = -6;
-      compressor.knee.value = 4;
-      compressor.ratio.value = 6;
-      compressor.attack.value = 0.003;
-      compressor.release.value = 0.12;
-
-      micAnalyser = audioCtx.createAnalyser();
-      micAnalyser.fftSize = 256;
-      micData = new Uint8Array(micAnalyser.frequencyBinCount);
-
-      outAnalyser = audioCtx.createAnalyser();
-      outAnalyser.fftSize = 256;
-      outData = new Uint8Array(outAnalyser.frequencyBinCount);
-
-      highpass.connect(lowpass);
-      lowpass.connect(gainNode);
-      gainNode.connect(compressor);
-      compressor.connect(outAnalyser);
-    }
-
-    async function ensureOutputRoute(wantLoopback) {
-      if (!outAnalyser) return;
-
-      try { outAnalyser.disconnect(); } catch {}
-
-      if (wantLoopback) {
-        try {
-          if (!usingLoopback) {
-            await setupLoopbackOutput();
-          }
-          outAnalyser.connect(destNode);
-          if (outputAudioEl) {
-            outputAudioEl.muted = false;
-            outputAudioEl.play().catch(() => {});
-          }
-          diagEl.textContent = `回音抵消：${activeAecMode} ＋ WebRTC 參考迴路`;
-          return;
-        } catch {
-          closeLoopback();
-        }
-      } else {
-        closeLoopback();
-      }
-
-      outAnalyser.connect(audioCtx.destination);
-      diagEl.textContent = `回音抵消：${activeAecMode}（直出模式）`;
-    }
-
-    async function acquireMicStream(useEcho) {
-      const base = {
-        noiseSuppression: useEcho,
-        autoGainControl: false
-      };
-      if (micSelect.value) {
-        base.deviceId = { exact: micSelect.value };
-      }
-
-      if (!useEcho) {
-        const s = await navigator.mediaDevices.getUserMedia({
-          audio: { ...base, echoCancellation: false }
+        eqFilters = EQ_BANDS.map((band, i) => {
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = band.type;
+          filter.frequency.value = band.freq;
+          if (band.type === 'peaking') filter.Q.value = 1.2;
+          filter.gain.value = state.eqEnabled ? (state.eqGains[i] || 0) : 0;
+          return filter;
         });
-        activeAecMode = '已關閉';
-        return s;
-      }
 
-      // Chrome/Edge 141+ 支援 echoCancellation: 'all'（抵消所有系統播放音）
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          audio: { ...base, echoCancellation: 'all' }
-        });
-        const actual = s.getAudioTracks()[0]?.getSettings?.().echoCancellation;
-        activeAecMode = actual === 'all' ? '系統全部(all)' : `標準(${actual ?? 'true'})`;
-        return s;
+        // source -> normGain (靜默平均音量基準調整) -> EQ -> analyser -> destination
+        sourceNode.connect(normGainNode);
+        let prev = normGainNode;
+        for (const f of eqFilters) {
+          prev.connect(f);
+          prev = f;
+        }
+        prev.connect(analyserNode);
+        analyserNode.connect(audioCtx.destination);
       } catch (err) {
-        if (err.name === 'NotAllowedError' || err.name === 'NotFoundError') throw err;
-        const s = await navigator.mediaDevices.getUserMedia({
-          audio: { ...base, echoCancellation: true }
-        });
-        activeAecMode = '標準(true)';
-        return s;
+        console.warn('Web Audio API 初始化略過，將使用原生音訊播放：', err);
       }
     }
 
-    async function setupStream() {
-      releaseStream();
+    function applyNormGain(gain, smooth = true) {
+      if (!normGainNode || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      normGainNode.gain.cancelScheduledValues(now);
+      if (smooth) {
+        normGainNode.gain.setTargetAtTime(gain, now, 0.12);
+      } else {
+        normGainNode.gain.setValueAtTime(gain, now);
+      }
+    }
 
-      const useEcho = echoCancel.checked;
-      const newStream = await acquireMicStream(useEcho);
-      stream = newStream;
+    function computeGatedRmsGain(audioBuffer) {
+      const channels = audioBuffer.numberOfChannels;
+      const length = audioBuffer.length;
+      const sampleRate = audioBuffer.sampleRate;
+      const blockSize = Math.max(1024, Math.floor(sampleRate * 0.2)); // 200ms 區段
+      const step = 4; // 間隔取樣加快運算並保持精準度
+      const channelData = [];
+      for (let c = 0; c < channels; c++) {
+        channelData.push(audioBuffer.getChannelData(c));
+      }
 
-      stream.getAudioTracks().forEach((track) => {
-        track.addEventListener('ended', () => {
-          if (stream === newStream) {
-            releaseStream();
-            if (isRunning) pauseAmplifier();
+      const blockRmsList = [];
+      let maxPeak = 0;
+
+      for (let start = 0; start < length; start += blockSize) {
+        const end = Math.min(length, start + blockSize);
+        let sumSq = 0;
+        let samples = 0;
+        for (let i = start; i < end; i += step) {
+          let frameEnergy = 0;
+          for (let c = 0; c < channels; c++) {
+            const s = channelData[c][i];
+            const absS = s < 0 ? -s : s;
+            if (absS > maxPeak) maxPeak = absS;
+            frameEnergy += s * s;
           }
-        });
-      });
+          sumSq += frameEnergy / channels;
+          samples++;
+        }
+        if (samples > 0) {
+          const rms = Math.sqrt(sumSq / samples);
+          if (rms >= 0.003) blockRmsList.push(rms); // 排除純靜音片段
+        }
+      }
 
-      ensureAudioGraph();
-      await ensureOutputRoute(useEcho);
+      if (!blockRmsList.length || maxPeak < 0.005) return 1.0;
 
-      sourceNode = audioCtx.createMediaStreamSource(stream);
-      sourceNode.connect(micAnalyser);
-      sourceNode.connect(highpass);
+      // 第二層相對門檻，避免過長的安靜前奏或淡出拉低整首平均
+      let firstMean = 0;
+      for (const r of blockRmsList) firstMean += r;
+      firstMean /= blockRmsList.length;
 
-      await loadMicList();
+      const gate = firstMean * 0.2;
+      let gatedSqSum = 0;
+      let gatedCount = 0;
+      for (const r of blockRmsList) {
+        if (r >= gate) {
+          gatedSqSum += r * r;
+          gatedCount++;
+        }
+      }
+      const activeRms = gatedCount > 0 ? Math.sqrt(gatedSqSum / gatedCount) : firstMean;
+      if (activeRms < 0.005) return 1.0;
+
+      let gain = NORM_TARGET_RMS / activeRms;
+      const peakLimit = NORM_MAX_PEAK / maxPeak; // 防止拉高後爆音
+      gain = Math.min(gain, peakLimit);
+      gain = Math.max(NORM_MIN_GAIN, Math.min(NORM_MAX_GAIN, gain));
+      return Number(gain.toFixed(4));
     }
 
-    async function toggleAmplifier() {
-      if (isRunning) {
-        await pauseAmplifier();
-      } else {
-        await startAmplifier();
-      }
-    }
-
-    toggleBtn.addEventListener('click', toggleAmplifier);
-
-    document.addEventListener('keydown', (e) => {
-      if (e.code !== 'Space') return;
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.target && e.target.tagName === 'SELECT') return;
-      e.preventDefault();
-      if (e.repeat || toggleBtn.disabled) return;
-      toggleAmplifier();
-    });
-
-    micSelect.addEventListener('change', async () => {
-      if (isRunning) {
-        try {
-          await setupStream();
-          outHistory.fill(0);
-        } catch (err) {
-          errorMsg.textContent = `切換麥克風失敗：${err.message}`;
-        }
-      } else {
-        releaseStream();
-      }
-    });
-
-    echoCancel.addEventListener('change', async () => {
-      if (isRunning) {
-        try {
-          await setupStream();
-          outHistory.fill(0);
-        } catch (err) {
-          errorMsg.textContent = `切換設定失敗：${err.message}`;
-        }
-      } else {
-        releaseStream();
-        closeLoopback();
-      }
-    });
-
-    testBtn.addEventListener('click', async () => {
-      errorMsg.textContent = '';
+    function saveNormCache() {
       try {
-        await ensureAudioContext();
-        const osc = audioCtx.createOscillator();
-        const beepGain = audioCtx.createGain();
-        osc.frequency.value = 520;
-        beepGain.gain.value = 0.15;
-        osc.connect(beepGain);
-        beepGain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.25);
-        osc.onended = () => {
-          if (!isRunning && audioCtx && audioCtx.state === 'running') {
-            audioCtx.suspend();
-          }
-        };
-      } catch (err) {
-        errorMsg.textContent = `喇叭測試失敗：${err.message}`;
+        localStorage.setItem(NORM_CACHE_KEY, JSON.stringify(normCache));
+      } catch {
+        // 忽略容量限制
       }
-    });
+    }
 
-    async function startAmplifier() {
-      errorMsg.textContent = '';
+    async function ensureTrackNormGain(track) {
+      if (!track || !audioCtx || !normGainNode) return;
+      const cacheKey = `${track.file.name}_${track.file.size}`;
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        errorMsg.textContent = '請使用 HTTPS 網址或電腦版 Chrome / Edge 開啟';
+      if (typeof track.normGain === 'number') {
+        if (state.currentId === track.id) applyNormGain(track.normGain, false);
         return;
       }
 
-      toggleBtn.disabled = true;
+      if (typeof normCache[cacheKey] === 'number') {
+        track.normGain = normCache[cacheKey];
+        if (state.currentId === track.id) applyNormGain(track.normGain, false);
+        return;
+      }
+
+      // 暫時以原始增益 1.0 開始播放，不卡住切歌
+      if (state.currentId === track.id) applyNormGain(1.0, false);
+
+      if (track._normLoading) return;
+      track._normLoading = true;
 
       try {
-        await ensureAudioContext();
-
-        const hasLiveTrack = stream && stream.getAudioTracks().some((t) => t.readyState === 'live');
-        if (!hasLiveTrack) {
-          await setupStream();
-        } else {
-          await ensureOutputRoute(echoCancel.checked);
+        const arrayBuf = await track.file.arrayBuffer();
+        const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+        const gain = computeGatedRmsGain(audioBuf);
+        track.normGain = gain;
+        normCache[cacheKey] = gain;
+        saveNormCache();
+        if (state.currentId === track.id) {
+          applyNormGain(gain, true);
         }
-
-        stream.getAudioTracks().forEach((t) => (t.enabled = true));
-        outHistory.fill(0);
-        outWriteIdx = 0;
-
-        isRunning = true;
-        gateOpen = false;
-        lastVoiceTime = 0;
-
-        toggleBtn.classList.add('running');
-        toggleBtn.title = '暫停擴音（空白鍵）';
-        toggleBtn.setAttribute('aria-label', '暫停擴音');
-
-        if (loopTimer) clearInterval(loopTimer);
-        loopTimer = setInterval(updateAudioLoop, 20);
-        updateAudioLoop();
-      } catch (err) {
-        if (err.name === 'NotAllowedError') {
-          errorMsg.textContent = '請允許麥克風權限';
-        } else if (err.name === 'NotFoundError') {
-          errorMsg.textContent = '找不到麥克風';
-        } else {
-          errorMsg.textContent = `啟動失敗：${err.message}`;
-        }
+      } catch {
+        track.normGain = 1.0;
       } finally {
-        toggleBtn.disabled = false;
+        track._normLoading = false;
       }
     }
 
-    async function pauseAmplifier() {
-      isRunning = false;
-      gateOpen = false;
-
-      if (loopTimer) {
-        clearInterval(loopTimer);
-        loopTimer = null;
-      }
-      if (gainNode && audioCtx) {
-        gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
-        gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-      }
-      if (outputAudioEl) {
-        outputAudioEl.muted = true;
-      }
-      if (stream) {
-        stream.getAudioTracks().forEach((t) => (t.enabled = false));
-      }
-      outHistory.fill(0);
-      if (audioCtx && audioCtx.state === 'running') {
-        await audioCtx.suspend();
-      }
-
-      toggleBtn.style.boxShadow = '';
-      toggleBtn.classList.remove('running');
-      toggleBtn.title = '開始擴音（空白鍵）';
-      toggleBtn.setAttribute('aria-label', '開始擴音');
-      statusEl.textContent = '已暫停';
-      statusEl.classList.remove('active', 'waiting');
+    function applyEqToNodes() {
+      if (!eqFilters.length) return;
+      eqFilters.forEach((f, i) => {
+        f.gain.value = state.eqEnabled ? (state.eqGains[i] || 0) : 0;
+      });
     }
 
-    function calcRms(analyser, buf) {
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) {
-        const v = (buf[i] - 128) / 128;
-        sum += v * v;
-      }
-      return Math.sqrt(sum / buf.length);
+    function resizeCanvas() {
+      const rect = visualizerBox.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      visualizerCanvas.width = rect.width * dpr;
+      visualizerCanvas.height = rect.height * dpr;
+      vCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function updateAudioLoop() {
-      if (!micAnalyser || !outAnalyser || !gainNode || !audioCtx || !isRunning) return;
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resizeCanvas).observe(visualizerBox);
+    }
+    window.addEventListener('resize', resizeCanvas);
 
-      const micRms = calcRms(micAnalyser, micData);
-      const outRms = calcRms(outAnalyser, outData);
+    // 繪製平滑貝茲曲線
+    function traceSmoothCurve(points) {
+      if (points.length < 2) return;
+      vCtx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length - 1; i++) {
+        const xc = (points[i].x + points[i + 1].x) / 2;
+        const yc = (points[i].y + points[i + 1].y) / 2;
+        vCtx.quadraticCurveTo(points[i].x, points[i].y, xc, yc);
+      }
+      const last = points[points.length - 1];
+      vCtx.lineTo(last.x, last.y);
+    }
 
-      // 儲存這 20ms 實際送到喇叭的音量
-      outHistory[outWriteIdx] = outRms;
-      outWriteIdx = (outWriteIdx + 1) % OUT_HISTORY_LEN;
+    // 細緻空間平滑濾波（保留 100 頻段豐富細節，同時維持液態曲線）
+    function spatialSmooth(arr) {
+      const out = new Float32Array(arr.length);
+      for (let i = 1; i < arr.length - 1; i++) {
+        out[i] = arr[i - 1] * 0.18 + arr[i] * 0.64 + arr[i + 1] * 0.18;
+      }
+      return out;
+    }
 
-      // 找出 40ms～900ms 之前播放過的最大音量（跳過當下 2 格避免卡到自己開頭）
-      let maxRecentOut = 0;
-      for (let offset = 3; offset < OUT_HISTORY_LEN; offset++) {
-        const idx = (outWriteIdx - offset + OUT_HISTORY_LEN) % OUT_HISTORY_LEN;
-        if (outHistory[idx] > maxRecentOut) {
-          maxRecentOut = outHistory[idx];
+    function startVisualizer() {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+
+      const activeCount = 100;             // 100 種頻率控制點
+      const HILL_POINTS = activeCount + 2; // 含左右貼地錨點共 102 點
+      const frontSmooth = new Float32Array(HILL_POINTS);
+      const backSmooth = new Float32Array(HILL_POINTS);
+      const freqBuffer = new Uint8Array(4096);
+
+      let lastTime = performance.now();
+      let idlePhase = 0;
+
+      // 預先建立 100 段對數音樂頻譜對照表 (~35 Hz 至 ~13.5 kHz)
+      const minBin = 6;
+      const maxBin = 2300;
+      const binMappings = [];
+      for (let i = 1; i <= activeCount; i++) {
+        const t = (i - 1) / (activeCount - 1);
+        const t0 = Math.max(0, (i - 1.5) / (activeCount - 1));
+        const t1 = Math.min(1, (i - 0.5) / (activeCount - 1));
+        const exactBin = minBin * Math.pow(maxBin / minBin, t);
+        const start = Math.floor(minBin * Math.pow(maxBin / minBin, t0));
+        const end = Math.ceil(minBin * Math.pow(maxBin / minBin, t1));
+        binMappings.push({ exactBin, start, end });
+      }
+
+      const draw = (now) => {
+        animFrameId = requestAnimationFrame(draw);
+        const dt = Math.min(40, Math.max(4, now - lastTime));
+        lastTime = now;
+        const dtFactor = dt / 16.667;
+
+        const w = visualizerCanvas.clientWidth;
+        const h = visualizerCanvas.clientHeight;
+        if (!w || !h) return;
+
+        vCtx.clearRect(0, 0, w, h);
+
+        const isPlaying = analyserNode && !audio.paused;
+        if (isPlaying) {
+          analyserNode.getByteFrequencyData(freqBuffer);
+        }
+
+        idlePhase += dtFactor * 0.025;
+
+        // 1. 計算 100 個頻率點的目標能量 + 拉大動態幅度 + 降低最低音基準高度
+        for (let i = 1; i <= activeCount; i++) {
+          let target = 0;
+          if (isPlaying) {
+            const { exactBin, start, end } = binMappings[i - 1];
+            let norm = 0;
+
+            if (end - start <= 1) {
+              const b0 = Math.floor(exactBin);
+              const b1 = Math.min(freqBuffer.length - 1, b0 + 1);
+              const frac = exactBin - b0;
+              const val = (freqBuffer[b0] || 0) * (1 - frac) + (freqBuffer[b1] || 0) * frac;
+              norm = val / 255;
+            } else {
+              let sum = 0;
+              let peak = 0;
+              const count = end - start + 1;
+              for (let b = start; b <= end; b++) {
+                const v = freqBuffer[b] || 0;
+                sum += v;
+                if (v > peak) peak = v;
+              }
+              const avg = sum / count;
+              norm = (avg * 0.6 + peak * 0.4) / 255;
+            }
+
+            // 動態門檻 + 1.85 次方曲線：小聲部分壓更低、大聲重拍跳更高，上下幅度大幅拉開
+            const gated = Math.max(0, norm - 0.1) / 0.9;
+            const dynamicCurve = Math.pow(gated, 1.85);
+
+            // 頻率高低平衡：壓低左側最低音高度 (0.68 起跳)，漸升到人聲/高頻 (1.40)
+            const t = (i - 1) / (activeCount - 1);
+            const freqBalance = 0.68 + 0.72 * Math.pow(t, 0.65);
+
+            target = Math.min(1, dynamicCurve * freqBalance);
+          } else {
+            // 暫停時壓低基礎水波高度，貼近底部平靜呼吸
+            target = 0.005 + 0.004 * Math.sin(idlePhase + i * 0.10);
+          }
+
+          // 前層主山脈：更敏捷的上下躍動，同時保有順滑阻尼
+          const fAlpha = 1 - Math.pow(1 - (target > frontSmooth[i] ? 0.30 : 0.095), dtFactor);
+          frontSmooth[i] += (target - frontSmooth[i]) * fAlpha;
+
+          // 後層殘影山脈：較慢的液態延遲
+          const bAlpha = 1 - Math.pow(1 - (target > backSmooth[i] ? 0.14 : 0.05), dtFactor);
+          backSmooth[i] += (target - backSmooth[i]) * bAlpha;
+        }
+
+        frontSmooth[0] = 0;
+        frontSmooth[HILL_POINTS - 1] = 0;
+        backSmooth[0] = 0;
+        backSmooth[HILL_POINTS - 1] = 0;
+
+        // 2. 輕度空間平滑（保有 100 頻段細節與大幅度起伏，且消除毛邊）
+        const frontReady = spatialSmooth(frontSmooth);
+        const backReady = spatialSmooth(spatialSmooth(backSmooth));
+
+        // 壓低底線位置 (h - 3) 並拉高最大可用山脈高度 (92%)
+        const baseY = h - 3;
+        const maxHillHeight = h * 0.92;
+
+        const backPoints = [];
+        const frontPoints = [];
+        for (let i = 0; i < HILL_POINTS; i++) {
+          const t = i / (HILL_POINTS - 1);
+          const x = t * w;
+          const edgeWindow = Math.pow(Math.sin(t * Math.PI), 0.18);
+
+          const backH = Math.min(maxHillHeight, backReady[i] * maxHillHeight * 1.04 * edgeWindow);
+          const frontH = Math.min(maxHillHeight, frontReady[i] * maxHillHeight * edgeWindow);
+
+          const backShiftX = Math.min(w, Math.max(0, x + Math.sin(idlePhase * 0.7) * 5));
+          backPoints.push({ x: i === 0 ? 0 : (i === HILL_POINTS - 1 ? w : backShiftX), y: baseY - backH });
+          frontPoints.push({ x, y: baseY - frontH });
+        }
+
+        const styles = getComputedStyle(document.documentElement);
+        const accent1 = styles.getPropertyValue('--accent').trim();
+        const accent2 = styles.getPropertyValue('--accent-2').trim();
+
+        // 3. 繪製後層液態山脈
+        const backGrad = vCtx.createLinearGradient(0, baseY - maxHillHeight, 0, baseY);
+        backGrad.addColorStop(0, accent2);
+        backGrad.addColorStop(1, 'transparent');
+
+        vCtx.save();
+        vCtx.beginPath();
+        traceSmoothCurve(backPoints);
+        vCtx.lineTo(w, baseY);
+        vCtx.lineTo(0, baseY);
+        vCtx.closePath();
+        vCtx.fillStyle = backGrad;
+        vCtx.globalAlpha = isPlaying ? 0.26 : 0.12;
+        vCtx.fill();
+
+        vCtx.beginPath();
+        traceSmoothCurve(backPoints);
+        vCtx.strokeStyle = accent2;
+        vCtx.lineWidth = state.pureMode ? 2.0 : 1.5;
+        vCtx.globalAlpha = isPlaying ? 0.45 : 0.20;
+        vCtx.stroke();
+        vCtx.restore();
+
+        // 4. 繪製前層 100 頻段主山脈
+        const frontGrad = vCtx.createLinearGradient(0, baseY - maxHillHeight, 0, baseY);
+        frontGrad.addColorStop(0, accent1);
+        frontGrad.addColorStop(1, 'transparent');
+
+        vCtx.save();
+        vCtx.beginPath();
+        traceSmoothCurve(frontPoints);
+        vCtx.lineTo(w, baseY);
+        vCtx.lineTo(0, baseY);
+        vCtx.closePath();
+        vCtx.fillStyle = frontGrad;
+        vCtx.globalAlpha = isPlaying ? 0.42 : 0.16;
+        vCtx.fill();
+
+        vCtx.beginPath();
+        traceSmoothCurve(frontPoints);
+        vCtx.strokeStyle = accent1;
+        vCtx.lineWidth = state.pureMode ? 2.8 : 2.2;
+        vCtx.globalAlpha = isPlaying ? 0.92 : 0.40;
+        if (isPlaying) {
+          vCtx.shadowColor = accent1;
+          vCtx.shadowBlur = 10;
+        }
+        vCtx.stroke();
+        vCtx.restore();
+      };
+
+      animFrameId = requestAnimationFrame(draw);
+    }
+
+    // ====== 主題切換 ======
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('mp_theme', theme);
+      btnTheme.textContent = theme === 'light' ? '🌙 深色模式' : '☀️ 淺色模式';
+    }
+
+    btnTheme.addEventListener('click', () => {
+      applyTheme(state.theme === 'light' ? 'dark' : 'light');
+    });
+
+    // ====== EQ UI 建置 ======
+    function renderEqUI() {
+      eqBandsEl.innerHTML = '';
+      EQ_BANDS.forEach((band, idx) => {
+        const gain = state.eqGains[idx] || 0;
+        const row = document.createElement('div');
+        row.className = 'eq-row';
+        row.innerHTML = `
+          <span class="eq-freq">${band.label}</span>
+          <input type="range" min="-12" max="12" step="0.5" value="${gain}" data-idx="${idx}" />
+          <span class="eq-db" id="eqDb${idx}">${gain > 0 ? '+' + gain : gain} dB</span>
+        `;
+        const slider = row.querySelector('input');
+        slider.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          state.eqGains[idx] = val;
+          state.eqPreset = 'custom';
+          document.getElementById(`eqDb${idx}`).textContent = `${val > 0 ? '+' + val : val} dB`;
+          updateEqPresetButtons();
+          applyEqToNodes();
+          saveEqState();
+        });
+        eqBandsEl.appendChild(row);
+      });
+
+      eqBandsEl.classList.toggle('eq-disabled', !state.eqEnabled);
+      btnEqToggle.textContent = state.eqEnabled ? '已開啟' : '已關閉';
+      btnEqToggle.classList.toggle('active', state.eqEnabled);
+      updateEqPresetButtons();
+    }
+
+    function updateEqPresetButtons() {
+      eqPresetsEl.querySelectorAll('button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === state.eqPreset);
+      });
+    }
+
+    function saveEqState() {
+      localStorage.setItem('mp_eq_on', String(state.eqEnabled));
+      localStorage.setItem('mp_eq_preset', state.eqPreset);
+      localStorage.setItem('mp_eq_gains', JSON.stringify(state.eqGains));
+    }
+
+    eqPresetsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-preset]');
+      if (!btn) return;
+      const preset = btn.dataset.preset;
+      state.eqPreset = preset;
+      state.eqGains = [...EQ_PRESETS[preset]];
+      if (!state.eqEnabled) state.eqEnabled = true;
+      renderEqUI();
+      applyEqToNodes();
+      saveEqState();
+    });
+
+    btnEqToggle.addEventListener('click', () => {
+      state.eqEnabled = !state.eqEnabled;
+      renderEqUI();
+      applyEqToNodes();
+      saveEqState();
+    });
+
+    document.getElementById('btnEqReset').addEventListener('click', () => {
+      state.eqPreset = 'flat';
+      state.eqGains = [0, 0, 0, 0, 0, 0, 0];
+      renderEqUI();
+      applyEqToNodes();
+      saveEqState();
+    });
+
+    // ====== 檔案匯入 ======
+    function isAudioFile(file) {
+      return AUDIO_EXTS.test(file.name) || (file.type && file.type.startsWith('audio/'));
+    }
+
+    function parseTrackName(filename) {
+      const lastDot = filename.lastIndexOf('.');
+      const name = lastDot > 0 ? filename.slice(0, lastDot) : filename;
+      const ext = lastDot > 0 ? filename.slice(lastDot + 1) : '';
+      return { name, ext };
+    }
+
+    function addFiles(fileList) {
+      const validFiles = Array.from(fileList).filter(isAudioFile);
+      if (!validFiles.length) {
+        alert('沒有找到支援的音樂檔案（如 .mp3, .m4a, .wav, .flac, .ogg）');
+        return;
+      }
+
+      validFiles.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true, sensitivity: 'base' }));
+
+      const existingKeys = new Set(state.playlist.map(t => `${t.file.name}_${t.file.size}`));
+      let addedCount = 0;
+
+      for (const file of validFiles) {
+        const key = `${file.name}_${file.size}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+
+        const { name, ext } = parseTrackName(file.name);
+        state.playlist.push({
+          id: nextUid++,
+          name,
+          ext,
+          file,
+          url: URL.createObjectURL(file)
+        });
+        addedCount++;
+      }
+
+      if (addedCount > 0) {
+        rebuildShuffleBag();
+        if (state.sortMode !== 'default') applySort(false);
+        renderPlaylist();
+        if (state.currentId === null) {
+          playTrackById(state.playlist[0].id, false);
+        } else {
+          updateNowIndexInfo();
         }
       }
+    }
 
-      const baseThreshold = parseFloat(gateSlider.value);
-      const echoRatio = parseFloat(echoRatioSlider.value);
-      // 動態提高門檻：把剛播出後又漏回麥克風的重複殘音抵消掉
-      const dynamicThresh = Math.max(baseThreshold, Math.min(0.22, maxRecentOut * echoRatio));
+    document.getElementById('btnPickFolder').addEventListener('click', () => folderInput.click());
+    document.getElementById('btnPickFiles').addEventListener('click', () => fileInput.click());
 
-      const nowMs = performance.now();
-      if (baseThreshold === 0 && echoRatio === 0) {
-        gateOpen = true;
-      } else if (micRms >= dynamicThresh) {
-        lastVoiceTime = nowMs;
-        gateOpen = true;
-      } else if (nowMs - lastVoiceTime > 120) {
-        gateOpen = false;
+    folderInput.addEventListener('change', (e) => {
+      if (e.target.files.length) addFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) addFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    async function collectEntries(entry) {
+      if (entry.isFile) {
+        return new Promise(resolve => entry.file(f => resolve([f]), () => resolve([])));
+      }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const allEntries = [];
+        const readBatch = () => new Promise(resolve => {
+          reader.readEntries(entries => {
+            if (!entries.length) resolve(allEntries);
+            else {
+              allEntries.push(...entries);
+              readBatch().then(resolve);
+            }
+          }, () => resolve(allEntries));
+        });
+        const entries = await readBatch();
+        const nested = await Promise.all(entries.map(collectEntries));
+        return nested.flat();
+      }
+      return [];
+    }
+
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.add('show');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropOverlay.classList.remove('show');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.remove('show');
+
+      const items = e.dataTransfer?.items;
+      if (items && items.length && items[0].webkitGetAsEntry) {
+        const promises = [];
+        for (const item of items) {
+          const entry = item.webkitGetAsEntry();
+          if (entry) promises.push(collectEntries(entry));
+        }
+        const files = (await Promise.all(promises)).flat();
+        if (files.length) addFiles(files);
+      } else if (e.dataTransfer?.files?.length) {
+        addFiles(e.dataTransfer.files);
+      }
+    });
+
+    // 清空歌單
+    document.getElementById('btnClearList').addEventListener('click', () => {
+      if (!state.playlist.length) return;
+      if (!confirm(`確定要清空全部 ${state.playlist.length} 首歌曲嗎？`)) return;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      state.playlist.forEach(t => URL.revokeObjectURL(t.url));
+      state.playlist = [];
+      state.currentId = null;
+      state.history = [];
+      state.shuffleBag = [];
+      seekBar.value = 0;
+      seekBar.disabled = true;
+      timeCombinedEl.textContent = '00:00 / 00:00';
+      currentTitleEl.textContent = '尚未載入歌曲';
+      currentSubEl.textContent = '請點擊右上角「選擇資料夾」或拖曳音樂檔進來';
+      btnPlayPause.textContent = '▶';
+      renderPlaylist();
+    });
+
+    // ====== 播放邏輯 ======
+    function getCurrentIndex() {
+      return state.playlist.findIndex(t => t.id === state.currentId);
+    }
+
+    function playTrackById(id, autoPlay = true) {
+      const track = state.playlist.find(t => t.id === id);
+      if (!track) return;
+
+      if (state.currentId !== null && state.currentId !== id) {
+        state.history.push(state.currentId);
+        if (state.history.length > 200) state.history.shift();
       }
 
-      const targetGain = gateOpen ? parseFloat(volumeSlider.value) : 0;
-      gainNode.gain.setTargetAtTime(targetGain, audioCtx.currentTime, gateOpen ? 0.006 : 0.03);
+      state.currentId = id;
+      state.shuffleBag = state.shuffleBag.filter(bid => bid !== id);
 
-      const spread = Math.min(20, micRms * 140);
-      toggleBtn.style.boxShadow = `0 0 0 ${spread.toFixed(1)}px rgba(239, 68, 68, ${gateOpen ? '0.28' : '0.10'})`;
+      audio.src = track.url;
+      audio.playbackRate = parseFloat(speedSelect.value);
+      seekBar.disabled = false;
+      currentTitleEl.textContent = track.name;
+      currentSubEl.textContent = `${track.ext.toUpperCase()} ｜ ${(track.file.size / 1024 / 1024).toFixed(2)} MB`;
 
-      if (gateOpen) {
-        statusEl.textContent = '擴音中';
-        statusEl.classList.add('active');
-        statusEl.classList.remove('waiting');
-      } else {
-        statusEl.textContent = '抵消待命';
-        statusEl.classList.add('waiting');
-        statusEl.classList.remove('active');
+      updateMediaSession(track);
+      renderPlaylist();
+      scrollToCurrentIfVisible();
+
+      if (autoPlay) {
+        startPlayback();
       }
     }
+
+    async function startPlayback() {
+      initAudioGraph();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      const activeTrack = state.playlist.find(t => t.id === state.currentId);
+      if (activeTrack) ensureTrackNormGain(activeTrack);
+      try {
+        await audio.play();
+      } catch (err) {
+        console.warn('播放受阻或尚未開始：', err);
+      }
+    }
+
+    function togglePlayPause() {
+      if (!state.playlist.length) return;
+      if (state.currentId === null) {
+        playTrackById(state.playlist[0].id, true);
+        return;
+      }
+      if (audio.paused) {
+        startPlayback();
+      } else {
+        audio.pause();
+      }
+    }
+
+    function rebuildShuffleBag() {
+      state.shuffleBag = state.playlist
+        .map(t => t.id)
+        .filter(id => id !== state.currentId);
+    }
+
+    function playNext(fromEnded = false) {
+      if (!state.playlist.length) return;
+      if (fromEnded && state.playMode === 'one') {
+        audio.currentTime = 0;
+        startPlayback();
+        return;
+      }
+
+      if (state.playMode === 'shuffle') {
+        if (!state.shuffleBag.length) rebuildShuffleBag();
+        if (!state.shuffleBag.length) {
+          audio.currentTime = 0;
+          startPlayback();
+          return;
+        }
+        const randIdx = Math.floor(Math.random() * state.shuffleBag.length);
+        const nextId = state.shuffleBag[randIdx];
+        playTrackById(nextId, true);
+        return;
+      }
+
+      const idx = getCurrentIndex();
+      const nextIdx = (idx + 1) % state.playlist.length;
+      playTrackById(state.playlist[nextIdx].id, true);
+    }
+
+    function playPrev() {
+      if (!state.playlist.length) return;
+      if (state.playMode === 'shuffle' && state.history.length) {
+        while (state.history.length) {
+          const prevId = state.history.pop();
+          if (state.playlist.some(t => t.id === prevId)) {
+            const tempCurrent = state.currentId;
+            const prevTrack = state.playlist.find(t => t.id === prevId);
+            if (prevTrack) {
+              if (tempCurrent !== null && !state.shuffleBag.includes(tempCurrent)) {
+                state.shuffleBag.push(tempCurrent);
+              }
+              state.currentId = prevId;
+              audio.src = prevTrack.url;
+              audio.playbackRate = parseFloat(speedSelect.value);
+              currentTitleEl.textContent = prevTrack.name;
+              currentSubEl.textContent = `${prevTrack.ext.toUpperCase()} ｜ ${(prevTrack.file.size / 1024 / 1024).toFixed(2)} MB`;
+              updateMediaSession(prevTrack);
+              renderPlaylist();
+              scrollToCurrentIfVisible();
+              startPlayback();
+              return;
+            }
+          }
+        }
+      }
+      const idx = getCurrentIndex();
+      const prevIdx = (idx - 1 + state.playlist.length) % state.playlist.length;
+      playTrackById(state.playlist[prevIdx].id, true);
+    }
+
+    audio.addEventListener('play', () => {
+      btnPlayPause.textContent = '⏸';
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+    });
+    audio.addEventListener('pause', () => {
+      btnPlayPause.textContent = '▶';
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    });
+    audio.addEventListener('ended', () => playNext(true));
+    audio.addEventListener('error', () => {
+      if (state.playlist.length > 1) playNext(false);
+    });
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimeText(cur, dur) {
+      timeCombinedEl.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+    }
+
+    let isSeeking = false;
+    audio.addEventListener('loadedmetadata', () => {
+      seekBar.max = audio.duration || 100;
+      updateTimeText(audio.currentTime, audio.duration);
+    });
+    audio.addEventListener('timeupdate', () => {
+      if (!isSeeking) {
+        seekBar.value = audio.currentTime;
+        updateTimeText(audio.currentTime, audio.duration);
+      }
+    });
+
+    seekBar.addEventListener('input', () => {
+      isSeeking = true;
+      updateTimeText(parseFloat(seekBar.value), audio.duration);
+    });
+    seekBar.addEventListener('change', () => {
+      audio.currentTime = parseFloat(seekBar.value);
+      isSeeking = false;
+    });
+
+    // 控制按鈕
+    btnPlayPause.addEventListener('click', togglePlayPause);
+    document.getElementById('btnNext').addEventListener('click', () => playNext(false));
+    document.getElementById('btnPrev').addEventListener('click', playPrev);
+    document.getElementById('btnBack10').addEventListener('click', () => {
+      if (state.currentId !== null) audio.currentTime = Math.max(0, audio.currentTime - 10);
+    });
+    document.getElementById('btnFwd10').addEventListener('click', () => {
+      if (state.currentId !== null) audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10);
+    });
+    document.getElementById('btnRestart').addEventListener('click', () => {
+      if (state.currentId !== null) {
+        audio.currentTime = 0;
+        startPlayback();
+      }
+    });
+
+    // 播放模式切換
+    function updateModeUI() {
+      const map = {
+        all:     { icon: '🔁', text: '播放模式：順序循環' },
+        one:     { icon: '🔂', text: '播放模式：單曲循環' },
+        shuffle: { icon: '🔀', text: '播放模式：隨機播放' }
+      };
+      btnMode.textContent = map[state.playMode].icon;
+      playModeLabel.textContent = map[state.playMode].text;
+      btnMode.classList.toggle('active', state.playMode !== 'all');
+      localStorage.setItem('mp_mode', state.playMode);
+    }
+
+    btnMode.addEventListener('click', () => {
+      const order = ['all', 'one', 'shuffle'];
+      state.playMode = order[(order.indexOf(state.playMode) + 1) % order.length];
+      if (state.playMode === 'shuffle') rebuildShuffleBag();
+      updateModeUI();
+    });
+
+    // 音量與倍速
+    function applyVolume() {
+      audio.volume = state.isMuted ? 0 : state.volume;
+      volumeBar.value = state.volume;
+      const pct = Math.round((state.isMuted ? 0 : state.volume) * 100);
+      volumeVal.textContent = `${pct}%`;
+      btnMute.textContent = state.isMuted || state.volume === 0 ? '🔇' : (state.volume < 0.4 ? '🔉' : '🔊');
+      localStorage.setItem('mp_vol', String(state.volume));
+    }
+
+    volumeBar.addEventListener('input', (e) => {
+      state.volume = parseFloat(e.target.value);
+      state.isMuted = state.volume === 0;
+      applyVolume();
+    });
+
+    btnMute.addEventListener('click', () => {
+      state.isMuted = !state.isMuted;
+      applyVolume();
+    });
+
+    speedSelect.addEventListener('change', () => {
+      audio.playbackRate = parseFloat(speedSelect.value);
+    });
+
+    // 睡眠定時器
+    sleepSelect.addEventListener('change', () => {
+      const mins = parseInt(sleepSelect.value, 10);
+      if (state.sleepInterval) clearInterval(state.sleepInterval);
+      if (!mins) {
+        state.sleepEndAt = null;
+        sleepCountdown.textContent = '';
+        return;
+      }
+      state.sleepEndAt = Date.now() + mins * 60 * 1000;
+      const tick = () => {
+        const left = Math.max(0, Math.ceil((state.sleepEndAt - Date.now()) / 1000));
+        if (left <= 0) {
+          clearInterval(state.sleepInterval);
+          state.sleepEndAt = null;
+          sleepSelect.value = '0';
+          sleepCountdown.textContent = '';
+          audio.pause();
+          return;
+        }
+        sleepCountdown.textContent = `⏳ ${formatTime(left)} 後停止`;
+      };
+      tick();
+      state.sleepInterval = setInterval(tick, 1000);
+    });
+
+    // ====== 歌單渲染、搜尋、排序 ======
+    function getFilteredPlaylist() {
+      const q = state.searchQuery.trim().toLowerCase();
+      if (!q) return state.playlist;
+      return state.playlist.filter(t => t.name.toLowerCase().includes(q));
+    }
+
+    function updateNowIndexInfo() {
+      const idx = getCurrentIndex();
+      nowIndexInfoEl.textContent = idx >= 0 ? `正在播放：第 ${idx + 1} / ${state.playlist.length} 首` : '';
+    }
+
+    function renderPlaylist() {
+      const list = getFilteredPlaylist();
+      const total = state.playlist.length;
+      playlistCountEl.textContent = state.searchQuery.trim()
+        ? `篩選結果 ${list.length} 首（共 ${total} 首）`
+        : `共 ${total} 首歌曲`;
+      updateNowIndexInfo();
+
+      if (!total) {
+        playlistEl.innerHTML = `
+          <div class="playlist-empty">
+            <div style="font-size:2.4rem;">🎧</div>
+            <div style="font-weight:600;color:var(--text);">還沒有音樂喔</div>
+            <div style="font-size:0.88rem;">點擊上方「📁 選擇資料夾」直接載入整個音樂資料夾<br>或直接把資料夾／MP3 檔案拖進來</div>
+          </div>`;
+        return;
+      }
+
+      if (!list.length) {
+        playlistEl.innerHTML = `
+          <div class="playlist-empty">
+            <div style="font-size:2rem;">🔍</div>
+            <div>找不到符合「${escapeHtml(state.searchQuery)}」的歌曲</div>
+          </div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      list.forEach((track, i) => {
+        const isPlaying = track.id === state.currentId;
+        const item = document.createElement('div');
+        item.className = `track-item${isPlaying ? ' playing' : ''}`;
+        item.dataset.id = track.id;
+        item.innerHTML = `
+          <span class="track-num">${isPlaying ? '▶' : (i + 1)}</span>
+          <span class="track-name" title="${escapeHtml(track.name)}">${escapeHtml(track.name)}</span>
+          <span class="track-ext">${escapeHtml(track.ext)}</span>
+          <button class="track-del" title="從清單移除">✕</button>
+        `;
+        item.addEventListener('click', (e) => {
+          if (e.target.closest('.track-del')) {
+            removeTrack(track.id);
+            return;
+          }
+          playTrackById(track.id, true);
+        });
+        frag.appendChild(item);
+      });
+
+      playlistEl.innerHTML = '';
+      playlistEl.appendChild(frag);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function removeTrack(id) {
+      const idx = state.playlist.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const [removed] = state.playlist.splice(idx, 1);
+      URL.revokeObjectURL(removed.url);
+      state.shuffleBag = state.shuffleBag.filter(bid => bid !== id);
+
+      if (state.currentId === id) {
+        if (state.playlist.length) {
+          const nextIdx = Math.min(idx, state.playlist.length - 1);
+          playTrackById(state.playlist[nextIdx].id, !audio.paused);
+        } else {
+          state.currentId = null;
+          audio.pause();
+          audio.removeAttribute('src');
+          seekBar.value = 0;
+          seekBar.disabled = true;
+          timeCombinedEl.textContent = '00:00 / 00:00';
+          currentTitleEl.textContent = '尚未載入歌曲';
+          currentSubEl.textContent = '請點擊右上角「選擇資料夾」或拖曳音樂檔進來';
+          renderPlaylist();
+        }
+      } else {
+        renderPlaylist();
+      }
+    }
+
+    function scrollToCurrentIfVisible() {
+      const el = playlistEl.querySelector('.track-item.playing');
+      if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    document.getElementById('btnLocate').addEventListener('click', scrollToCurrentIfVisible);
+
+    // 搜尋
+    searchInput.addEventListener('input', () => {
+      state.searchQuery = searchInput.value;
+      btnClearSearch.style.display = state.searchQuery ? 'block' : 'none';
+      renderPlaylist();
+    });
+    btnClearSearch.addEventListener('click', () => {
+      searchInput.value = '';
+      state.searchQuery = '';
+      btnClearSearch.style.display = 'none';
+      renderPlaylist();
+    });
+
+    // 排序與手動洗牌
+    function applySort(toggle = true) {
+      if (toggle) {
+        const next = { default: 'asc', asc: 'desc', desc: 'asc' };
+        state.sortMode = next[state.sortMode];
+      }
+      if (state.sortMode === 'asc') {
+        state.playlist.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true, sensitivity: 'base' }));
+        btnSort.textContent = '排序：A → Z';
+      } else if (state.sortMode === 'desc') {
+        state.playlist.sort((a, b) => b.name.localeCompare(a.name, 'zh-Hant', { numeric: true, sensitivity: 'base' }));
+        btnSort.textContent = '排序：Z → A';
+      } else {
+        btnSort.textContent = '排序：原順序';
+      }
+      renderPlaylist();
+    }
+
+    btnSort.addEventListener('click', () => applySort(true));
+
+    document.getElementById('btnShuffleNow').addEventListener('click', () => {
+      if (state.playlist.length < 2) return;
+      for (let i = state.playlist.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+      }
+      state.sortMode = 'default';
+      btnSort.textContent = '排序：已打亂';
+      renderPlaylist();
+      scrollToCurrentIfVisible();
+    });
+
+    // ====== Media Session API ======
+    function updateMediaSession(track) {
+      if (!('mediaSession' in navigator)) return;
+      let title = track.name;
+      let artist = '本機音樂';
+      const splitIdx = track.name.indexOf(' - ');
+      if (splitIdx > 0) {
+        artist = track.name.slice(0, splitIdx).trim();
+        title = track.name.slice(splitIdx + 3).trim();
+      }
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist });
+      navigator.mediaSession.setActionHandler('play', startPlayback);
+      navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+      navigator.mediaSession.setActionHandler('previoustrack', playPrev);
+      navigator.mediaSession.setActionHandler('nexttrack', () => playNext(false));
+      navigator.mediaSession.setActionHandler('seekbackward', () => {
+        audio.currentTime = Math.max(0, audio.currentTime - 10);
+      });
+      navigator.mediaSession.setActionHandler('seekforward', () => {
+        audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 10);
+      });
+    }
+
+    // ====== 鍵盤快捷鍵 ======
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' && document.activeElement.type === 'text') {
+        if (e.key === 'Escape') {
+          searchInput.value = '';
+          state.searchQuery = '';
+          btnClearSearch.style.display = 'none';
+          searchInput.blur();
+          renderPlaylist();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape' && state.pureMode) {
+        setPureMode(false);
+        return;
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (tag !== 'INPUT' && tag !== 'SELECT') {
+        if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          if (state.currentId !== null) audio.currentTime = Math.max(0, audio.currentTime - 5);
+        } else if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          if (state.currentId !== null) audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5);
+        } else if (e.code === 'ArrowUp') {
+          e.preventDefault();
+          state.volume = Math.min(1, +(state.volume + 0.05).toFixed(2));
+          state.isMuted = false;
+          applyVolume();
+        } else if (e.code === 'ArrowDown') {
+          e.preventDefault();
+          state.volume = Math.max(0, +(state.volume - 0.05).toFixed(2));
+          state.isMuted = state.volume === 0;
+          applyVolume();
+        }
+      }
+    });
+
+    // ====== 初始化 ======
+    applyTheme(state.theme);
+    applyVolume();
+    updateModeUI();
+    renderEqUI();
+    resizeCanvas();
+    startVisualizer();
   </script>
 </body>
 </html>
